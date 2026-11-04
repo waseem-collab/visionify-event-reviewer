@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Event Reviewer</title>
+  <link rel="icon" href="icons/32.png" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <div class="brand">
+        <span class="seal" aria-hidden="true">FP</span>
+        <div>
+          <h1>Event Reviewer</h1>
+          <p id="summary" class="summary">Loading…</p>
+        </div>
+      </div>
+      <label class="switch" title="Show the stamp button on Visionify pages">
+        <span class="switch-label">Stamp button on Visionify</span>
+        <input type="checkbox" id="enabled" />
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </div>
+    <nav class="wrap tabs" role="tablist">
+      <button role="tab" id="tab-reviews" aria-controls="panel-reviews" aria-selected="true">Reviews</button>
+      <button role="tab" id="tab-sheet" aria-controls="panel-sheet" aria-selected="false">Google Sheet <span id="sheet-dot" class="dot"></span></button>
+      <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false">Settings</button>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- Reviews -->
+    <section id="panel-reviews" role="tabpanel" aria-labelledby="tab-reviews" class="panel">
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search event ID, company, site, camera or event name" aria-label="Search reviews" />
+        <button id="copy" class="btn ghost" title="Copy as a table to paste into a spreadsheet">Copy table</button>
+        <button id="csv" class="btn ghost">Download CSV</button>
+      </div>
+      <div class="list-head" aria-hidden="true">
+        <span>Event ID</span><span>Company, site and event</span><span>Event generated</span><span>Reviewed</span><span>Status</span>
+      </div>
+      <ul id="list" class="list"></ul>
+    </section>
+
+    <!-- Google Sheet -->
+    <section id="panel-sheet" role="tabpanel" aria-labelledby="tab-sheet" class="panel narrow" hidden>
+      <div id="sheet-status" class="status"></div>
+
+      <ol class="steps">
+        <li>
+          <label for="sheetUrl">Paste the link to your Google Sheet</label>
+          <input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" spellcheck="false" data-form="sheet" />
+          <div class="inline">
+            <label for="sheetTab" class="muted">Tab name</label>
+            <input id="sheetTab" type="text" placeholder="Reviews" class="short" data-form="sheet" />
+          </div>
+        </li>
+        <li>
+          <span class="step-title">Create the connector script (one time)</span>
+          <p class="muted">Open Apps Script, replace the code with this script, then choose
+            <b>Deploy › New deployment › Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then deploy and allow access.</p>
+          <div class="inline">
+            <button id="copyScript" class="btn">Copy script</button>
+            <a id="openScript" class="btn ghost" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Open Apps Script</a>
+          </div>
+        </li>
+        <li>
+          <label for="scriptUrl">Paste the Web app URL from the deployment</label>
+          <input id="scriptUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false" data-form="sheet" />
+        </li>
+      </ol>
+
+      <div class="keybox">
+        <label for="sheetKey">Private key</label>
+        <p class="muted">The script only accepts this key. On another computer, paste the same three values here: sheet link, Web app URL and this key.</p>
+        <div class="add-row">
+          <input id="sheetKey" type="text" spellcheck="false" autocomplete="off" data-form="sheet" class="mono" />
+          <button id="copyKey" class="btn ghost" type="button">Copy key</button>
+        </div>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" id="sheetEnabled" data-form="sheet" />
+        Add each review to the sheet automatically
+      </label>
+
+      <div class="savebar">
+        <span id="sheet-dirty" class="dirty" hidden>Unsaved changes</span>
+        <button id="syncNow" class="btn ghost" hidden>Send waiting reviews</button>
+        <button id="test" class="btn ghost">Test connection</button>
+        <button id="saveSheet" class="btn primary" disabled>Save</button>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="panel narrow" hidden>
+      <div class="field">
+        <label for="comment">Comment used by the FP stamp</label>
+        <input id="comment" type="text" maxlength="200" data-form="settings" />
+        <div class="savebar">
+          <span id="settings-dirty" class="dirty" hidden>Unsaved changes</span>
+          <button id="saveSettings" class="btn primary" disabled>Save</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="newComment">Saved comments</label>
+        <p class="muted">These appear in the comment bubble above the stamp. Comments you type there are added automatically.</p>
+        <div class="add-row">
+          <input id="newComment" type="text" maxlength="500" placeholder="Add a comment, e.g. PPE is worn correctly" />
+          <button id="addComment" class="btn ghost">Add</button>
+        </div>
+        <ul id="savedList" class="saved-list"></ul>
+      </div>
+      <div class="field">
+        <span class="label">Keyboard shortcut</span>
+        <p class="muted">Press <kbd id="shortcut">Alt+Shift+F</kbd> on an event page to stamp it. <a href="#" id="shortcuts">Change shortcut</a></p>
+      </div>
+      <div class="field">
+        <span class="label">Button position</span>
+        <button id="resetPos" class="btn ghost">Move button back to the corner</button>
+      </div>
+      <div class="field">
+        <span class="label">History</span>
+        <p class="muted">Clearing removes reviews from this browser only. Rows already in your Google Sheet stay there.</p>
+        <button id="clear" class="btn danger">Clear review history</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="flash" class="flash" role="status" aria-live="polite"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

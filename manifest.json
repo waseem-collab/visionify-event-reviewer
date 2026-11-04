@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Visionify Event Reviewer",
+  "short_name": "Event Reviewer",
+  "version": "2.8.0",
+  "description": "Stamp Visionify events as false positives in one click, and log each review to a Google Sheet.",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "*://*.visionify.ai/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Event Reviewer",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "commands": {
+    "review-event": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Mark the open event as false positive"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.visionify.ai/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
