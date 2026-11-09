@@ -148,8 +148,16 @@ input.invalid { border-color: var(--stamp); }
 .inline { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .inline label { margin: 0; font-weight: 500; }
 
-.check { display: flex; align-items: center; gap: 10px; padding-left: 38px; cursor: pointer; }
+.check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .check input { accent-color: var(--stamp); width: 16px; height: 16px; margin: 0; }
+
+.help { margin-top: 8px; font-size: 13px; }
+.account { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; margin: -6px 0 16px; border-radius: 10px; background: var(--mist); font-size: 13px; }
+.linkish { appearance: none; border: 0; background: none; padding: 0; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
+.advanced { margin-top: 18px; border-top: 1px solid var(--mist); padding-top: 14px; }
+.advanced summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 13px; }
+.advanced[open] summary { margin-bottom: 10px; }
+.advanced > p { margin-bottom: 14px; }
 
 /* Settings */
 .field { padding: 4px 0 20px; }
@@ -158,9 +166,6 @@ input.invalid { border-color: var(--stamp); }
 .field p { margin-bottom: 10px; }
 
 .add-row { display: flex; gap: 8px; }
-.keybox { margin: 4px 0 16px 38px; }
-.keybox label { display: block; font-weight: 600; margin-bottom: 4px; }
-.keybox p { margin-bottom: 8px; }
 input.mono { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .saved-list { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--rule); border-radius: 10px; }
 .saved-list:empty { display: none; }

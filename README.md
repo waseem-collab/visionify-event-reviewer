@@ -20,29 +20,35 @@ After changing the code, click reload ↻ on the extension card, then refresh th
 - The stamp turns green and presses down when the event is disabled, or turns red with a message saying what went wrong.
 - Click the extension icon to open the Event Reviewer page in a new tab: see your reviews, copy them, download a CSV, or change settings. Settings are kept only when you click **Save** (or press Ctrl+S).
 
-## Google Sheet setup (one time)
-Open the extension, go to the **Google Sheet** tab, and follow the three steps:
+## Google Sheet
+On the **Google Sheet** tab, paste your sheet link and click **Connect**. Google asks you to sign in and allow access once; after that, every review is added as a row automatically.
 
-1. Paste your Google Sheet link (and optionally a tab name, `Reviews` by default).
-2. Click **Copy script**, then **Open Apps Script**. Replace the code with the copied script, then go to
-   **Deploy › New deployment › Web app**. Set **Execute as: Me** and **Who has access: Anyone**, deploy, and allow access.
-3. Paste the Web app URL (ends in `/exec`) and click **Save**. Saving checks the connection; **Test connection** checks it without saving.
+- Rows go into the tab that was open when you copied the link (the `#gid=` part); without it, the first tab.
+- The Google account you sign in with needs edit access to the sheet.
+- Columns: Event ID, Company, Site, Camera, Scenario, Event Name, Event Generated Date, Reviewed Date, URL, Comment. Missing columns are added to the sheet automatically, existing rows are kept, and a row with the same Event ID and Reviewed Date is never added twice.
+- If sending fails (offline, signed out), reviews wait and are retried every 5 minutes, or when you click **Send waiting reviews**.
 
-Each review is added as a row: Event ID, Company, Site, Camera, Scenario, Event Name, Event Generated Date, Reviewed Date, URL, Comment.
-Scenario is the event's scenario (e.g. "PPE Compliance"); Event Name is the "Detected events" tags (e.g. "No Helmet").
-The extension sends its column names with every request, and the script inserts any column missing from the sheet,
-so future column changes don't need a script update. Older sheets are upgraded in place (existing rows are kept).
+An Apps Script route is still available under **Advanced** on the same tab, for anyone who can't use Google sign-in.
 
-**Updating the script:** paste the newly copied code into Apps Script, then choose **Deploy › Manage deployments › Edit (pencil) › Version: New version › Deploy**. The Web app URL stays the same.
+## One-time Google sign-in setup (whoever maintains the extension)
+Google requires an OAuth client for the extension. This is done once; everyone who installs this repo then only pastes a sheet link.
 
-The copied script contains a private key unique to your browser. Only requests with that key can write to your sheet, so don't share the script.
+The extension has a fixed ID on every computer (from the `key` in `manifest.json`): `fbbeinlelnidikacdbpmdbjehblnjmgm`.
 
-You can switch to a different sheet any time by pasting a new link and clicking **Save**. The same script works for any sheet you can edit.
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project (e.g. "Event Reviewer").
+2. **APIs & Services › Library**: enable **Google Sheets API**.
+3. **APIs & Services › OAuth consent screen** (Google Auth Platform): user type **Internal** if everyone is in your Google Workspace (no review needed), otherwise **External** and add the reviewers as test users. Add the scope `.../auth/spreadsheets`.
+4. **APIs & Services › Credentials › Create credentials › OAuth client ID**: type **Web application**. Under **Authorized redirect URIs** add
+   `https://fbbeinlelnidikacdbpmdbjehblnjmgm.chromiumapp.org/`
+5. Copy the client ID (`….apps.googleusercontent.com`) into `manifest.json` › `oauth2` › `client_id`, replacing `REPLACE_WITH_YOUR_CLIENT_ID.apps.googleusercontent.com`. Commit it; a client ID isn't a secret.
+
+## Backup
+**Settings › Backup** downloads your reviews, saved comments and settings as a file, and loads them on another computer.
 
 ## Files
 | File | Purpose |
 | --- | --- |
 | `content.js` | Stamp button, reads the event page, runs the Disable flow |
-| `background.js` | Saves reviews, sends them to Google Sheets, keyboard shortcut |
+| `background.js` | Saves reviews, Google sign-in, writes rows with the Sheets API, keyboard shortcut |
 | `popup.*` | Event Reviewer page, opens in a tab (Reviews, Google Sheet, Settings) |
-| `apps-script.gs` | Google Apps Script connector (copied from the panel with your key filled in) |
+| `apps-script.gs` | Optional Apps Script connector (Advanced), copied from the panel with your key filled in |

@@ -48,37 +48,15 @@
     <section id="panel-sheet" role="tabpanel" aria-labelledby="tab-sheet" class="panel narrow" hidden>
       <div id="sheet-status" class="status"></div>
 
-      <ol class="steps">
-        <li>
-          <label for="sheetUrl">Paste the link to your Google Sheet</label>
-          <input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" spellcheck="false" data-form="sheet" />
-          <div class="inline">
-            <label for="sheetTab" class="muted">Tab name</label>
-            <input id="sheetTab" type="text" placeholder="Reviews" class="short" data-form="sheet" />
-          </div>
-        </li>
-        <li>
-          <span class="step-title">Create the connector script (one time)</span>
-          <p class="muted">Open Apps Script, replace the code with this script, then choose
-            <b>Deploy › New deployment › Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then deploy and allow access.</p>
-          <div class="inline">
-            <button id="copyScript" class="btn">Copy script</button>
-            <a id="openScript" class="btn ghost" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Open Apps Script</a>
-          </div>
-        </li>
-        <li>
-          <label for="scriptUrl">Paste the Web app URL from the deployment</label>
-          <input id="scriptUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false" data-form="sheet" />
-        </li>
-      </ol>
+      <div class="field">
+        <label for="sheetUrl">Google Sheet link</label>
+        <input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" spellcheck="false" data-form="sheet" />
+        <p class="muted help">Rows go into the tab that was open when you copied the link. Your Google account needs edit access to the sheet.</p>
+      </div>
 
-      <div class="keybox">
-        <label for="sheetKey">Private key</label>
-        <p class="muted">The script only accepts this key. On another computer, paste the same three values here: sheet link, Web app URL and this key.</p>
-        <div class="add-row">
-          <input id="sheetKey" type="text" spellcheck="false" autocomplete="off" data-form="sheet" class="mono" />
-          <button id="copyKey" class="btn ghost" type="button">Copy key</button>
-        </div>
+      <div class="account" id="account" hidden>
+        <span>Signed in to Google as <b id="accountEmail"></b></span>
+        <button id="signout" class="linkish" type="button">Use a different account</button>
       </div>
 
       <label class="check">
@@ -86,11 +64,42 @@
         Add each review to the sheet automatically
       </label>
 
+      <details class="advanced" id="advanced">
+        <summary>Advanced: send through your own Apps Script instead</summary>
+        <p class="muted">Only needed if Google sign-in isn't available to you. Leave the Web app URL empty to use Google sign-in.</p>
+        <ol class="steps">
+          <li>
+            <span class="step-title">Create the connector script</span>
+            <p class="muted">Paste this script into a new Apps Script project, then choose
+              <b>Deploy › New deployment › Web app</b> with <b>Execute as: Me</b>.</p>
+            <div class="inline">
+              <button id="copyScript" class="btn">Copy script</button>
+              <a id="openScript" class="btn ghost" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Open Apps Script</a>
+            </div>
+          </li>
+          <li>
+            <label for="scriptUrl">Web app URL</label>
+            <input id="scriptUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false" data-form="sheet" />
+            <div class="inline">
+              <label for="sheetTab" class="muted">Tab name</label>
+              <input id="sheetTab" type="text" placeholder="Reviews" class="short" data-form="sheet" />
+            </div>
+          </li>
+          <li>
+            <label for="sheetKey">Private key</label>
+            <p class="muted">The script only accepts this key. Use the same key on every computer.</p>
+            <div class="add-row">
+              <input id="sheetKey" type="text" spellcheck="false" autocomplete="off" data-form="sheet" class="mono" />
+              <button id="copyKey" class="btn ghost" type="button">Copy key</button>
+            </div>
+          </li>
+        </ol>
+      </details>
+
       <div class="savebar">
         <span id="sheet-dirty" class="dirty" hidden>Unsaved changes</span>
         <button id="syncNow" class="btn ghost" hidden>Send waiting reviews</button>
-        <button id="test" class="btn ghost">Test connection</button>
-        <button id="saveSheet" class="btn primary" disabled>Save</button>
+        <button id="saveSheet" class="btn primary">Connect</button>
       </div>
     </section>
 
@@ -120,6 +129,15 @@
       <div class="field">
         <span class="label">Button position</span>
         <button id="resetPos" class="btn ghost">Move button back to the corner</button>
+      </div>
+      <div class="field">
+        <span class="label">Backup</span>
+        <p class="muted">Save your reviews, saved comments and settings to a file, or load them on another computer.</p>
+        <div class="inline">
+          <button id="exportBackup" class="btn ghost" type="button">Download backup</button>
+          <button id="importBackup" class="btn ghost" type="button">Load backup</button>
+          <input id="backupFile" type="file" accept="application/json,.json" hidden />
+        </div>
       </div>
       <div class="field">
         <span class="label">History</span>

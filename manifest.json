@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "Visionify Event Reviewer",
   "short_name": "Event Reviewer",
-  "version": "2.8.0",
+  "version": "3.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7/HcJBrIeWoCq3P4WyxiDs/qp1zmIvcpSGsO01rBAj35OqjryB4u+Ipb6unXrYZ+QBIVo+ZEoRkc/3zAs2f5R0lmlsKepUZFpPmnZUBqCcK3T3bRgOEiu2Rb/8h4uCQiijFt3puVH6CJkeTGiX5RUd5aE2kbgTKnQ0f1h7EdnfQFXKntRz5QDPnkQzPwZj5jg/vw9vvCPIL2Nv/zcS1p4Xh6tvkXJBAZlrPJXjvHs7AdXDvtSehRF+pKxR1xzOoyUsVuLeE2PeGtodj0kSKeJ/NZagOStYrqMlfs6DFg+5eDOitss1TSKzsZi/ueORGKZV2sgQA0CZNUT4B/AgE+9wIDAQAB",
   "description": "Stamp Visionify events as false positives in one click, and log each review to a Google Sheet.",
   "icons": {
     "16": "icons/16.png",
@@ -12,10 +13,13 @@
   },
   "permissions": [
     "storage",
-    "alarms"
+    "alarms",
+    "identity"
   ],
   "host_permissions": [
     "*://*.visionify.ai/*",
+    "https://sheets.googleapis.com/*",
+    "https://www.googleapis.com/*",
     "https://script.google.com/*",
     "https://script.googleusercontent.com/*"
   ],
@@ -47,5 +51,11 @@
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "oauth2": {
+    "client_id": "REPLACE_WITH_YOUR_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/spreadsheets"
+    ]
+  }
 }

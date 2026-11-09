@@ -41,7 +41,7 @@ function el(tag, attrs = {}, ...children) {
 const eventLink = (r) => `https://app.visionify.ai/events/${r.eventId}`;
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
 const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const sheetReady = () => Boolean(state.sheetEnabled && state.sheetUrl && state.scriptUrl && state.sheetKey);
+const sheetReady = () => Boolean(state.sheetEnabled && state.sheetUrl && (!state.scriptUrl || state.sheetKey));
 const waitingCount = () => state.records.filter((r) => r.status === "disabled" && r.sync !== "synced").length;
 
 function friendlyTime(iso) {
@@ -140,15 +140,15 @@ function renderSheet() {
   const waiting = waitingCount();
 
   let kind, title, detail;
-  if (!state.sheetUrl || !state.scriptUrl) {
-    kind = "idle"; title = "Not connected"; detail = "Follow the three steps below to send each review to a Google Sheet.";
-  } else if (state.lastSyncError) {
-    kind = "err"; title = "Last send failed"; detail = state.lastSyncError;
+  if (state.lastSyncError) {
+    kind = "err"; title = state.sheetName ? "Last send failed" : "Couldn't connect"; detail = state.lastSyncError;
+  } else if (!state.sheetUrl || !state.sheetName) {
+    kind = "idle"; title = "Not connected"; detail = "Paste your Google Sheet link and click Connect. Google asks you to sign in once.";
   } else if (!state.sheetEnabled) {
     kind = "idle"; title = "Connected, but paused"; detail = "Turn on the checkbox below to add reviews automatically.";
   } else {
     kind = "ok";
-    title = `Connected${state.sheetName ? ` to “${state.sheetName}”` : ""}`;
+    title = `Connected to “${state.sheetName}”${state.sheetTabName ? `, tab “${state.sheetTabName}”` : ""}`;
     detail = state.lastSyncAt ? `Last row added ${friendlyTime(state.lastSyncAt)}.` : "New reviews will be added as rows.";
   }
   box.classList.add(kind);
@@ -163,6 +163,10 @@ function renderSheet() {
     open.href = "https://script.google.com/home/projects/create";
     open.textContent = "Create Apps Script project";
   }
+
+  $("account").hidden = !(state.googleEmail && !state.scriptUrl);
+  $("accountEmail").textContent = state.googleEmail || "";
+  if (state.scriptUrl) $("advanced").open = true;
 
   $("syncNow").hidden = !(sheetReady() && waiting);
   $("syncNow").textContent = `Send ${plural(waiting, "waiting review")}`;
@@ -202,7 +206,7 @@ async function load() {
   $("scriptUrl").value = state.scriptUrl || "";
   $("sheetKey").value = state.sheetKey;
   $("sheetTab").value = state.sheetTab || "";
-  $("sheetEnabled").checked = Boolean(state.sheetEnabled);
+  $("sheetEnabled").checked = state.sheetEnabled !== false;
   markSaved("sheet");
   markSaved("settings");
   if (state.lastTab && $(state.lastTab)) selectTab($(state.lastTab));
@@ -275,17 +279,17 @@ function readSheetForm() {
   };
 }
 
-// Returns an error message, or "" if the links look right. Empty links are allowed (disconnects the sheet).
-function validateSheetForm(f, requireBoth) {
-  const badSheet = (requireBoth || f.sheetUrl) && !SHEET_RE.test(f.sheetUrl);
-  const badScript = (requireBoth || f.scriptUrl) && !SCRIPT_RE.test(f.scriptUrl);
-  $("sheetUrl").classList.toggle("invalid", Boolean(badSheet));
-  $("scriptUrl").classList.toggle("invalid", Boolean(badScript));
-  const badKey = !/^[A-Za-z0-9]{16,64}$/.test(f.sheetKey);
+// Returns an error message, or "" if the form looks right.
+function validateSheetForm(f) {
+  const badSheet = !SHEET_RE.test(f.sheetUrl);
+  const badScript = Boolean(f.scriptUrl) && !SCRIPT_RE.test(f.scriptUrl);
+  const badKey = Boolean(f.scriptUrl) && !/^[A-Za-z0-9]{16,64}$/.test(f.sheetKey);
+  $("sheetUrl").classList.toggle("invalid", badSheet);
+  $("scriptUrl").classList.toggle("invalid", badScript);
   $("sheetKey").classList.toggle("invalid", badKey);
-  if (badKey) return "The private key should be 16 to 64 letters and numbers";
-  if (badSheet) return "That isn't a Google Sheets link";
+  if (badSheet) return f.sheetUrl ? "That isn't a Google Sheets link" : "Paste your Google Sheet link first";
   if (badScript) return "The Web app URL should end in /exec";
+  if (badKey) return "The private key should be 16 to 64 letters and numbers";
   return "";
 }
 
@@ -306,7 +310,7 @@ function markSaved(form) {
 function updateDirty(form) {
   const dirty = snapshot(form) !== savedValues[form];
   $(`${form}-dirty`).hidden = !dirty;
-  $(form === "sheet" ? "saveSheet" : "saveSettings").disabled = !dirty;
+  if (form === "settings") $("saveSettings").disabled = !dirty; // Connect stays clickable (it also signs in)
   return dirty;
 }
 for (const form of ["sheet", "settings"]) {
@@ -329,41 +333,35 @@ document.addEventListener("keydown", (e) => {
 
 $("saveSheet").addEventListener("click", async () => {
   const f = readSheetForm();
-  const err = validateSheetForm(f, false);
+  const err = validateSheetForm(f);
   if (err) return flash(err);
 
   const btn = $("saveSheet");
   btn.disabled = true;
-  btn.textContent = "Saving…";
-  const complete = Boolean(f.sheetUrl && f.scriptUrl);
-  let extra = { sheetName: "", lastSyncError: "" };
-  if (complete) {
-    const res = await testConnection(f);
-    extra = res.ok ? { sheetName: res.sheet, lastSyncError: "" } : { sheetName: "", lastSyncError: res.error };
-  }
+  btn.textContent = "Connecting…";
+  const res = await testConnection(f); // may open Google's sign-in window
+  const extra = res.ok
+    ? { sheetName: res.sheet, sheetTabName: res.tab, lastSyncError: "" }
+    : { sheetName: "", sheetTabName: "", lastSyncError: res.error };
   await store.set({ ...f, ...extra });
   Object.assign(state, f, extra);
-  btn.textContent = "Save";
+  btn.disabled = false;
+  btn.textContent = "Connect";
   markSaved("sheet");
   renderSheet();
 
-  if (!complete) return flash("Saved");
-  if (extra.lastSyncError) return flash("Saved, but the sheet didn't respond");
-  flash(`Saved and connected to “${extra.sheetName}”`);
+  if (!res.ok) {
+    $("sheet-status").scrollIntoView({ behavior: "smooth", block: "center" });
+    return flash("Couldn't connect. The reason is in the box at the top.");
+  }
+  flash(`Connected to “${res.sheet}”`);
   if (f.sheetEnabled && waitingCount()) chrome.runtime.sendMessage({ type: "sheet:sync" });
 });
 
-$("test").addEventListener("click", async () => {
-  const f = readSheetForm();
-  const err = validateSheetForm(f, true);
-  if (err) return flash(err);
-  const btn = $("test");
-  btn.disabled = true;
-  btn.textContent = "Testing…";
-  const res = await testConnection(f);
-  btn.disabled = false;
-  btn.textContent = "Test connection";
-  flash(res.ok ? `Works. Rows will go to “${res.sheet}”, tab “${res.tab}”` : res.error);
+$("signout").addEventListener("click", async () => {
+  await chrome.runtime.sendMessage({ type: "google:signout" });
+  await store.set({ sheetName: "", sheetTabName: "" });
+  flash("Signed out. Click Connect to choose another account.");
 });
 
 $("syncNow").addEventListener("click", async () => {
@@ -400,6 +398,50 @@ function addSavedComment() {
 $("addComment").addEventListener("click", addSavedComment);
 $("newComment").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); addSavedComment(); }
+});
+
+// ---------- backup ----------
+const BACKUP_KEYS = ["records", "savedComments", "comment", "enabled", "sheetUrl", "sheetEnabled", "scriptUrl", "sheetTab", "sheetKey"];
+
+$("exportBackup").addEventListener("click", async () => {
+  const data = await store.get(BACKUP_KEYS);
+  const blob = new Blob([JSON.stringify({ app: "event-reviewer", exportedAt: new Date().toISOString(), data }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  el("a", { href: url, download: `event-reviewer-backup-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$("importBackup").addEventListener("click", () => $("backupFile").click());
+$("backupFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  let data;
+  try {
+    const json = JSON.parse(await file.text());
+    data = json.app === "event-reviewer" ? json.data : null;
+  } catch {}
+  if (!data) return flash("That file isn't an Event Reviewer backup");
+
+  // Merge: keep reviews from both, newest first; settings from the backup fill in what's missing here.
+  const cur = await store.get(BACKUP_KEYS);
+  const byId = new Map();
+  for (const r of [...(cur.records || []), ...(data.records || [])]) if (!byId.has(r.id)) byId.set(r.id, r);
+  const records = [...byId.values()].sort((a, b) => String(b.reviewedAt).localeCompare(String(a.reviewedAt)));
+  const savedComments = [...new Set([...(cur.savedComments || []), ...(data.savedComments || [])])].slice(0, 30);
+  const merged = { records, savedComments };
+  for (const k of ["comment", "sheetUrl", "sheetEnabled", "scriptUrl", "sheetTab"]) {
+    if (data[k] !== undefined && (cur[k] === undefined || cur[k] === "")) merged[k] = data[k];
+  }
+  // The Apps Script key must match the script, so bring it along with the script URL.
+  if (data.scriptUrl && data.sheetKey && (!cur.scriptUrl || cur.scriptUrl === data.scriptUrl)) {
+    merged.scriptUrl = data.scriptUrl;
+    merged.sheetKey = data.sheetKey;
+    merged.lastSyncError = "";
+  }
+  await store.set(merged);
+  flash(`Loaded ${plural(records.length, "review")}. Reloading…`);
+  setTimeout(() => location.reload(), 900);
 });
 
 $("resetPos").addEventListener("click", () => {
