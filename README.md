@@ -25,7 +25,7 @@ On the **Google Sheet** tab, paste your sheet link and click **Connect**. Google
 
 - Rows go into the tab that was open when you copied the link (the `#gid=` part); without it, the first tab.
 - The Google account you sign in with needs edit access to the sheet.
-- Columns: Event ID, Company, Site, Camera, Scenario, Event Name, Event Generated Date, Reviewed Date, URL, Comment. Missing columns are added to the sheet automatically, existing rows are kept, and a row with the same Event ID and Reviewed Date is never added twice.
+- Columns: Event ID, Company, Site, Camera, Scenario, Event Name, Event Generated Date, Reviewed Date, URL, Comment, Phi3 Response (the AI Analysis model output). Missing columns are added to the sheet automatically, existing rows are kept, and a row with the same Event ID and Reviewed Date is never added twice.
 - If sending fails (offline, signed out), reviews wait and are retried every 5 minutes, or when you click **Send waiting reviews**.
 
 An Apps Script route is still available under **Advanced** on the same tab, for anyone who can't use Google sign-in.

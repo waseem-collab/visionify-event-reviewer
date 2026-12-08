@@ -131,6 +131,32 @@
     return [...block.querySelectorAll(".ev-chip")].map((c) => clean(c.textContent)).filter(Boolean).join(", ");
   }
 
+  // Phi-3 vision model output behind the "AI Analysis" card. Read from Visionify's own API with the
+  // page's sign-in (same origin, same token the app uses); falls back to the text shown on the page.
+  const PHI3_MAX = 45000; // Google Sheets cells hold 50,000 characters
+  async function getPhi3Response(eventId) {
+    try {
+      const token = localStorage.getItem("visionai_v2_token");
+      const site = localStorage.getItem("visionai_v2_site_uuid");
+      if (token && eventId) {
+        const res = await fetch(`${location.origin}/api/v1/events/${eventId}`, {
+          headers: { Authorization: `Bearer ${token}`, ...(site ? { "site-uuid": site } : {}) },
+          credentials: "include",
+        });
+        if (res.ok) {
+          const ev = ((await res.json()) || {}).event || {};
+          const raw = ev.phi3_vision_response;
+          if (raw != null && raw !== "") {
+            const text = typeof raw === "string" ? raw.trim() : JSON.stringify(raw);
+            return text.slice(0, PHI3_MAX);
+          }
+        }
+      }
+    } catch {}
+    const shown = document.querySelector(".ev-ai-reason");
+    return shown ? clean(shown.textContent).slice(0, PHI3_MAX) : "";
+  }
+
   function collectEventInfo() {
     const { company, site } = getCompanyAndSite();
     const now = new Date();
@@ -225,6 +251,7 @@
     }
 
     const info = collectEventInfo();
+    info.phi3 = await getPhi3Response(info.eventId); // read before disabling, while the page is unchanged
     if (!info.eventId) {
       toast("error", "Couldn't find the event ID", "Reload the page and try again.");
       return false;

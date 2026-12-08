@@ -34,6 +34,7 @@ const COLUMNS = [
   ["Reviewed Date", (r) => r.reviewDate],
   ["URL", eventLink],
   ["Comment", (r) => r.comment],
+  ["Phi3 Response", (r) => r.phi3],
 ];
 const HEADERS = COLUMNS.map(([h]) => h);
 

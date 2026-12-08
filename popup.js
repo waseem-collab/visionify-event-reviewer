@@ -12,6 +12,7 @@ const EXPORT_COLUMNS = [
   ["reviewDate", "Reviewed Date"],
   ["link", "URL"],
   ["comment", "Comment"],
+  ["phi3", "Phi3 Response"],
   ["status", "Status"],
   ["error", "Error"],
 ];
