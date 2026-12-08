@@ -116,6 +116,8 @@ input.invalid { border-color: var(--stamp); }
 .state.local { color: var(--muted); font-weight: 500; }
 .state.wait { color: var(--warn); }
 .state.failed { color: var(--stamp); }
+.state.noted { color: var(--warn); }
+.item .note { grid-column: 2 / -1; color: var(--ink-2); font-size: 13px; }
 .item .err { grid-column: 2 / -1; color: var(--stamp); font-size: 13px; }
 
 .empty { padding: 48px 24px 40px; text-align: center; color: var(--muted); display: block; }

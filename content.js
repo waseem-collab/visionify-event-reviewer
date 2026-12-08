@@ -291,6 +291,32 @@
     return true;
   }
 
+  // Logs the event with a comment and all its details, without disabling it in Visionify.
+  async function noteEvent(text) {
+    if (busy || !alive()) return false;
+    if (!isEventPage()) {
+      toast("error", "Open an event first", "Notes work on event pages only.");
+      return false;
+    }
+    const info = collectEventInfo();
+    if (!info.eventId) {
+      toast("error", "Couldn't find the event ID", "Reload the page and try again.");
+      return false;
+    }
+    busy = true;
+    info.phi3 = await getPhi3Response(info.eventId);
+    info.comment = text;
+    info.status = "noted";
+    const res = await send({ type: "record:add", record: info });
+    busy = false;
+    rememberComment(text);
+    const where = [info.company, info.site].filter(Boolean).join(", ");
+    const sheet = res && res.sync === "synced" ? "Added to Google Sheet." : res && res.sync === "error" ? `Sheet: ${res.syncError}` : "";
+    const label = text.length > 40 ? text.slice(0, 40) + "…" : text;
+    toast(res && res.sync === "error" ? "warn" : "success", `#${info.eventId} noted, not disabled: ${label}`, [where, sheet].filter(Boolean).join("\n"));
+    return true;
+  }
+
   // ---------- UI ----------
   const FONT = 'ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif';
   const CSS = `
@@ -312,7 +338,7 @@
       transition: transform .14s ease, background-color .2s ease;
     }
     .fab:hover { transform: translateY(-2px); }
-    .fab:focus-visible, .cbtn:focus-visible { outline: 3px solid #8b8cf8; outline-offset: 3px; }
+    .fab:focus-visible, .cbtn:focus-visible, .nbtn:focus-visible { outline: 3px solid #8b8cf8; outline-offset: 3px; }
     .seal {
       position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
       border: 2px solid #ff5a6a; color: #ff5a6a; font-weight: 800; font-size: 14px; letter-spacing: .5px;
@@ -332,7 +358,7 @@
     .fab.done .seal::before, .fab.error .seal::before { border-color: rgba(255,255,255,.55); }
     .fab.error { background: #c62839; animation: shake .4s; }
     .fab.error .seal { border-color: #fff; color: #fff; }
-    .dock.off .seal, .dock.off .cbtn svg { opacity: .45; }
+    .dock.off .seal, .dock.off .cbtn svg, .dock.off .nbtn svg { opacity: .45; }
     @keyframes spin { to { transform: rotate(348deg); } }
     @keyframes stamp { 0% { transform: rotate(-12deg) scale(1.9); opacity: 0; } 60% { transform: rotate(-12deg) scale(.9); opacity: 1; } 100% { transform: rotate(-12deg) scale(1); } }
     @keyframes shake { 20%,60% { translate: -4px 0; } 40%,80% { translate: 4px 0; } }
@@ -348,6 +374,21 @@
     .cbtn:hover { transform: translateY(-2px); }
     .cbtn[aria-expanded="true"] { background: #1c1b3f; color: #fff; box-shadow: 0 8px 20px -8px rgba(28,27,63,.6); }
     .cbtn svg { width: 20px; height: 20px; }
+
+    /* Note bubble: logs without disabling. Square-ish so it reads as a different kind of action. */
+    .nbtn {
+      width: 40px; height: 40px; border-radius: 12px; border: 0; padding: 0;
+      display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none;
+      background: #fff; color: #9a6512;
+      box-shadow: 0 0 0 1px #f0dcb4, 0 8px 20px -8px rgba(28,27,63,.4);
+      transition: transform .14s ease, background-color .15s, color .15s;
+    }
+    .nbtn:hover { transform: translateY(-2px); }
+    .nbtn[aria-expanded="true"] { background: #9a6512; color: #fff; box-shadow: 0 8px 20px -8px rgba(154,101,18,.6); }
+    .nbtn svg { width: 18px; height: 18px; }
+    .pop.note .send { background: #1c1b3f; }
+    .pop.note .send:hover { background: #3a3966; }
+    .pop.note .send:disabled { background: #1c1b3f; }
 
     /* Comment panel */
     .pop {
@@ -370,7 +411,7 @@
     .compose-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
     .hint { color: #8a8ea3; font-size: 11.5px; }
     .send {
-      font: 600 13px ${FONT}; height: 32px; padding: 0 14px; border-radius: 8px; border: 0; cursor: pointer;
+      font: 600 13px ${FONT}; height: 32px; padding: 0 14px; border-radius: 8px; border: 0; cursor: pointer; white-space: nowrap; flex: none;
       background: #c62839; color: #fff;
     }
     .send:hover { background: #a91f30; }
@@ -432,7 +473,11 @@
   const COMMENT_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/></svg>`;
 
+  const NOTE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 11.5h4"/></svg>`;
+
   let ui = null;
+  let popMode = "disable"; // "disable" (comment bubble) or "note" (note bubble)
 
   function mount() {
     if (ui && document.documentElement.contains(ui.host)) return ui;
@@ -441,13 +486,14 @@
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style>
       <div class="dock">
+        <button class="nbtn" type="button" aria-label="Note this event without disabling it" aria-haspopup="dialog" aria-expanded="false">${NOTE_ICON}</button>
         <button class="cbtn" type="button" aria-label="Disable with a comment" aria-haspopup="dialog" aria-expanded="false">${COMMENT_ICON}</button>
         <button class="fab" type="button" aria-label="Mark this event as false positive">
           <span class="seal">FP</span><span class="count"></span>
         </button>
       </div>
       <div class="pop" role="dialog" aria-label="Disable with a comment">
-        <div class="pop-head"><b>Disable with a comment</b><span class="pop-ev"></span></div>
+        <div class="pop-head"><b class="pop-title">Disable with a comment</b><span class="pop-ev"></span></div>
         <div class="compose">
           <textarea rows="3" maxlength="500" placeholder="Write a comment, or pick a saved one below" aria-label="Comment"></textarea>
           <div class="compose-row">
@@ -467,6 +513,7 @@
       dock: root.querySelector(".dock"),
       fab: root.querySelector(".fab"),
       cbtn: root.querySelector(".cbtn"),
+      nbtn: root.querySelector(".nbtn"),
       pop: root.querySelector(".pop"),
       text: root.querySelector("textarea"),
       send: root.querySelector(".send"),
@@ -560,6 +607,8 @@
     const onEvent = isEventPage() && id;
     if (target === ui.cbtn) {
       ui.tip.textContent = onEvent ? `Disable #${id} with a comment` : "Open an event to review it";
+    } else if (target === ui.nbtn) {
+      ui.tip.textContent = onEvent ? `Note #${id} with a comment (doesn't disable)` : "Open an event to note it";
     } else {
       ui.tip.textContent = onEvent ? `Mark #${id} as false positive` : "Open an event to review it";
       const k = document.createElement("kbd");
@@ -581,9 +630,9 @@
     const dock = ui.dock;
     let sx, sy, ox, oy, moved = false, down = false;
 
-    const onClick = { fab: () => review(), cbtn: () => togglePop() };
+    const onClick = { fab: () => review(), cbtn: () => togglePop("disable"), nbtn: () => togglePop("note") };
 
-    for (const [name, btn] of [["fab", ui.fab], ["cbtn", ui.cbtn]]) {
+    for (const [name, btn] of [["fab", ui.fab], ["cbtn", ui.cbtn], ["nbtn", ui.nbtn]]) {
       btn.addEventListener("pointerenter", () => showTip(btn));
       btn.addEventListener("pointerleave", hideTip);
       btn.addEventListener("focus", () => showTip(btn));
@@ -679,11 +728,24 @@
     }
   }
 
-  function openPop() {
+  const POP_TEXT = {
+    disable: { title: "Disable with a comment", hint: "Enter to disable, Shift+Enter for a new line", send: "Disable" },
+    note: { title: "Note without disabling", hint: "Enter to save, Shift+Enter for a new line", send: "Save note" },
+  };
+
+  function openPop(mode = "disable") {
+    popMode = mode;
     const id = getEventId();
+    const t = POP_TEXT[mode];
     ui.pop.querySelector(".pop-ev").textContent = isEventPage() && id ? `#${id}` : "";
+    ui.pop.querySelector(".pop-title").textContent = t.title;
+    ui.pop.querySelector(".hint").textContent = t.hint;
+    ui.send.textContent = t.send;
+    ui.pop.setAttribute("aria-label", t.title);
+    ui.pop.classList.toggle("note", mode === "note");
     ui.pop.classList.add("open");
-    ui.cbtn.setAttribute("aria-expanded", "true");
+    ui.cbtn.setAttribute("aria-expanded", String(mode === "disable"));
+    ui.nbtn.setAttribute("aria-expanded", String(mode === "note"));
     hideTip();
     renderSaved().then(() => ui && placePop());
     placePop();
@@ -694,16 +756,19 @@
     if (!ui || !ui.pop.classList.contains("open")) return;
     ui.pop.classList.remove("open");
     ui.cbtn.setAttribute("aria-expanded", "false");
-    if (returnFocus) ui.cbtn.focus();
+    ui.nbtn.setAttribute("aria-expanded", "false");
+    if (returnFocus) (popMode === "note" ? ui.nbtn : ui.cbtn).focus();
   }
 
-  const togglePop = () => (ui.pop.classList.contains("open") ? closePop(false) : openPop());
+  // Same bubble again closes the panel; the other bubble switches it to that mode.
+  const togglePop = (mode) =>
+    ui.pop.classList.contains("open") && popMode === mode ? closePop(false) : openPop(mode);
 
   async function submitComment() {
     const text = clean(ui.text.value);
     if (!text || busy) return;
     closePop(false);
-    const ok = await review(text);
+    const ok = popMode === "note" ? await noteEvent(text) : await review(text);
     if (ok && ui) {
       ui.text.value = "";
       ui.send.disabled = true;

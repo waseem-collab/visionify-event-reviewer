@@ -11,6 +11,7 @@ const EXPORT_COLUMNS = [
   ["eventDate", "Event Generated Date"],
   ["reviewDate", "Reviewed Date"],
   ["link", "URL"],
+  ["action", "Action"],
   ["comment", "Comment"],
   ["phi3", "Phi3 Response"],
   ["status", "Status"],
@@ -43,7 +44,9 @@ const eventLink = (r) => `https://app.visionify.ai/events/${r.eventId}`;
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
 const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const sheetReady = () => Boolean(state.sheetEnabled && state.sheetUrl && (!state.scriptUrl || state.sheetKey));
-const waitingCount = () => state.records.filter((r) => r.status === "disabled" && r.sync !== "synced").length;
+const SENDABLE = new Set(["disabled", "noted"]);
+const waitingCount = () => state.records.filter((r) => SENDABLE.has(r.status) && r.sync !== "synced").length;
+const actionOf = (r) => (r.status === "noted" ? "Noted" : r.status === "failed" ? "Not disabled" : "Disabled");
 
 function friendlyTime(iso) {
   const d = new Date(iso);
@@ -79,9 +82,10 @@ tabs.forEach((t, i) => {
 
 // ---------- render ----------
 function renderSummary() {
-  const done = state.records.filter((r) => r.status === "disabled");
-  const today = done.filter((r) => isToday(r.reviewedAt)).length;
-  $("summary").textContent = `${today} reviewed today, ${done.length} in total`;
+  const done = state.records.filter((r) => SENDABLE.has(r.status));
+  const today = done.filter((r) => isToday(r.reviewedAt));
+  const noted = today.filter((r) => r.status === "noted").length;
+  $("summary").textContent = `${today.length} reviewed today${noted ? ` (${noted} noted only)` : ""}, ${done.length} in total`;
 
   const dot = $("sheet-dot");
   dot.className = "dot";
@@ -112,6 +116,8 @@ function renderList() {
   for (const r of rows.slice(0, 500)) {
     let stateEl;
     if (r.status === "failed") stateEl = el("span", { class: "state failed" }, "Not disabled");
+    else if (r.status === "noted")
+      stateEl = el("span", { class: "state noted" }, r.sync === "synced" ? "Noted, in sheet" : r.sync === "pending" || r.sync === "error" ? "Noted, waiting for sheet" : "Noted");
     else if (r.sync === "synced") stateEl = el("span", { class: "state synced" }, `${r.comment || "FP"}, in sheet`);
     else if (r.sync === "pending" || r.sync === "error")
       stateEl = el("span", { class: "state wait", title: r.syncError || "" }, "Waiting for sheet");
@@ -128,7 +134,8 @@ function renderList() {
         el("span", { class: "when", title: "Event generated" }, r.eventDate || "Date not found"),
         el("span", { class: "when", title: "Reviewed" }, isToday(r.reviewedAt) ? `Today, ${timeOf(r.reviewedAt)}` : r.reviewDate),
         stateEl,
-        r.status === "failed" && r.error ? el("span", { class: "err" }, r.error) : null
+        r.status === "failed" && r.error ? el("span", { class: "err" }, r.error) : null,
+        r.status === "noted" && r.comment ? el("span", { class: "note" }, `Note: ${r.comment}`) : null
       )
     );
   }
@@ -236,7 +243,7 @@ function exportText(sep) {
   };
   return [
     EXPORT_COLUMNS.map(([, h]) => h).join(sep),
-    ...state.records.map((r) => EXPORT_COLUMNS.map(([k]) => q(k === "link" ? eventLink(r) : r[k])).join(sep)),
+    ...state.records.map((r) => EXPORT_COLUMNS.map(([k]) => q(k === "link" ? eventLink(r) : k === "action" ? actionOf(r) : r[k])).join(sep)),
   ].join("\n");
 }
 

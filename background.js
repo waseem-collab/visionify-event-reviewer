@@ -19,6 +19,8 @@ function sheetConfigured(s) {
 }
 
 const SCRIPT_VERSION = 4;
+// Reviews that go to the sheet: disabled events, and events noted without disabling.
+const SENDABLE = new Set(["disabled", "noted"]);
 const eventLink = (r) => `https://app.visionify.ai/events/${r.eventId}`;
 
 // Sheet columns, in order. The script adds any column missing from the sheet,
@@ -33,6 +35,7 @@ const COLUMNS = [
   ["Event Generated Date", (r) => r.eventDate],
   ["Reviewed Date", (r) => r.reviewDate],
   ["URL", eventLink],
+  ["Action", (r) => (r.status === "noted" ? "Noted" : "Disabled")],
   ["Comment", (r) => r.comment],
   ["Phi3 Response", (r) => r.phi3],
 ];
@@ -290,7 +293,7 @@ function syncPending() {
     const records = s.records || [];
     if (!sheetConfigured(s)) return { synced: 0, failed: 0, skipped: true };
 
-    const pending = records.filter((r) => r.status === "disabled" && r.sync !== "synced").reverse(); // oldest first
+    const pending = records.filter((r) => SENDABLE.has(r.status) && r.sync !== "synced").reverse(); // oldest first
     if (!pending.length) return { synced: 0, failed: 0 };
 
     try {
@@ -313,7 +316,7 @@ function addRecord(record) {
   return serial(async () => {
     const s = await get(["records", "sheetEnabled", "sheetUrl", "scriptUrl", "sheetKey"]);
     const records = s.records || [];
-    record.sync = record.status === "disabled" && sheetConfigured(s) ? "pending" : "off";
+    record.sync = SENDABLE.has(record.status) && sheetConfigured(s) ? "pending" : "off";
     records.unshift(record);
     await set({ records: records.slice(0, MAX_RECORDS) });
   });

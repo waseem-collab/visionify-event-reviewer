@@ -16,7 +16,8 @@ After changing the code, click reload ↻ on the extension card, then refresh th
 ## Use
 - **Click** the stamp (or press **Alt+Shift+F**) on an event page.
 - **Comment bubble** (above the stamp): click it to write a comment or pick a saved one, then press **Disable** (or Enter). Comments you use are saved for next time. You can also manage them under **Settings › Saved comments**.
-- **Drag** either bubble to move both. It remembers its position. The small badge shows how many events you've reviewed today.
+- **Note bubble** (top, bookmark icon): logs the event with your comment and all its details **without disabling it**. These rows show **Noted** in the sheet's Action column.
+- **Drag** any bubble to move all of them. It remembers its position. The small badge shows how many events you've reviewed today.
 - The stamp turns green and presses down when the event is disabled, or turns red with a message saying what went wrong.
 - Click the extension icon to open the Event Reviewer page in a new tab: see your reviews, copy them, download a CSV, or change settings. Settings are kept only when you click **Save** (or press Ctrl+S).
 
@@ -25,7 +26,7 @@ On the **Google Sheet** tab, paste your sheet link and click **Connect**. Google
 
 - Rows go into the tab that was open when you copied the link (the `#gid=` part); without it, the first tab.
 - The Google account you sign in with needs edit access to the sheet.
-- Columns: Event ID, Company, Site, Camera, Scenario, Event Name, Event Generated Date, Reviewed Date, URL, Comment, Phi3 Response (the AI Analysis model output). Missing columns are added to the sheet automatically, existing rows are kept, and a row with the same Event ID and Reviewed Date is never added twice.
+- Columns: Event ID, Company, Site, Camera, Scenario, Event Name, Event Generated Date, Reviewed Date, URL, Action (Disabled or Noted), Comment, Phi3 Response (the AI Analysis model output). Missing columns are added to the sheet automatically, existing rows are kept, and a row with the same Event ID and Reviewed Date is never added twice.
 - If sending fails (offline, signed out), reviews wait and are retried every 5 minutes, or when you click **Send waiting reviews**.
 
 An Apps Script route is still available under **Advanced** on the same tab, for anyone who can't use Google sign-in.
